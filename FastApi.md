@@ -118,9 +118,3 @@ As consultas reais precisam de `GROQ_API_KEY`, `QDRANT_URL` e `QDRANT_API_KEY` n
 O FastAPI gera documentação interativa em `http://localhost:8000/docs`, documentação alternativa em `/redoc` e o esquema em `/openapi.json`. Veja [primeiros passos e documentação automática](https://fastapi.tiangolo.com/tutorial/first-steps/).
 
 O OpenAPI é o contrato legível por ferramentas: descreve caminhos, métodos, modelos de entrada e saída e metadados. Swagger UI (`/docs`) e ReDoc (`/redoc`) apresentam esse contrato visualmente. Em `/docs`, é possível enviar uma pergunta pela opção de teste da rota; isso aciona o serviço real e depende das credenciais e da base vetorial.
-
-## Requisitos do frontend
-
-`front/requerimentos_front.txt` registra os nove pacotes diretos, incluindo os de desenvolvimento, como `pacote==versão`, com versões exatas do `package-lock.json`. A instalação continua sendo feita por `npm ci` dentro de `front/`; o TXT é um inventário, e as dependências transitivas são resolvidas pelo lockfile. O Node exigido pelo Vite/plugin React no lockfile é `^20.19.0 || >=22.12.0`.
-
-Para iniciar: `npm run dev -- --port 5173 --strictPort`. Para compilar: `npm run build`. A API padrão é `http://localhost:8000`; pode ser alterada com `VITE_API_URL` em `front/.env.local`, reiniciando o Vite ou recompilando. Variáveis `VITE_*` são públicas no navegador e não devem conter credenciais.
