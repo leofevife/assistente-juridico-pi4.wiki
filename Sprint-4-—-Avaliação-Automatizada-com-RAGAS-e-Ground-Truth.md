@@ -1,12 +1,14 @@
 Módulo de validação e avaliação automatizada de qualidade do assistente jurídico sobre o Código de Defesa do Consumidor (Lei nº 8.078/1990), desenvolvido para atender às issues **#13**, **#14** e **#15** da Sprint 4.
 
-## Objetivos da Sprint 4
+---
+
+## 1. Objetivos da Sprint 4
 
 - **Conjunto Ground Truth (#13)**: estruturar e validar ao menos 30 casos reais de consumo com pergunta, resposta esperada fundamentada na lei e artigos de referência do CDC.
 - **Avaliação automatizada com RAGAS (#14)**: executar o Ground Truth sobre o pipeline RAG real e calcular `Faithfulness` e `Answer Relevance` de forma reproduzível, resiliente a falhas e sem expor credenciais.
 - **Validação dos indicadores e ajustes (#15)**: analisar os casos abaixo do esperado no `baseline`, diagnosticar causas raízes, aplicar correções na ingestão, recuperação e geração e comprovar o atingimento das metas (**Faithfulness > 0,850** e **Answer Relevance > 0,800**).
 
-## 1. Conjunto Ground Truth (Issue #13)
+## 2. Conjunto Ground Truth (Issue #13)
 
 O conjunto versionado em `avaliacao/dados/ground_truth.json` (`versão 1.0.0`) reúne **32 casos** (`gt-001` a `gt-032`) distribuídos em **22 temas** do CDC (arrependimento, vícios do produto e do serviço, prazos decadenciais, garantia legal e contratual, responsabilidade solidária, fato do produto, prescrição, cobrança indevida, cadastro de inadimplentes, publicidade, oferta, inversão do ônus da prova, cláusulas abusivas, contrato de adesão, orçamento prévio, práticas abusivas, crédito/financiamento e dever de informação).
 
@@ -22,7 +24,7 @@ Cada caso contém:
 
 O módulo `avaliacao/ground_truth.py` e o comando `python -m avaliacao validar` verificam automaticamente se o conjunto tem no mínimo 30 casos sem duplicidades, se todos os artigos de referência existem no texto limpo do CDC (`scripts/resources/cdc_limpo.txt`, ignorando decretos anexados) e se todos os artigos de referência são citados na `resposta_esperada`.
 
-## 2. Arquitetura de Avaliação Automatizada com RAGAS (Issue #14)
+## 3. Arquitetura de Avaliação Automatizada com RAGAS (Issue #14)
 
 ```
 avaliacao/
@@ -50,7 +52,7 @@ avaliacao/
 - **Gravação atômica e checkpoint retomável**: `armazenamento.py`, `executor.py` e `metricas.py` persistem o progresso após cada caso, evitando perda de resultados em limites de taxa (`429`) da API da Groq e registrando falhas isoladas por métrica/caso sem interromper silenciosamente a suíte.
 - **Verificação autêntica de cobertura**: `cobertura.py` valida não apenas o número do artigo nos metadados, mas também a assinatura normalizada do início do trecho contra o texto autêntico do CDC, impedindo falsos positivos causados por normas infralegais com a mesma numeração.
 
-## 3. Processo Completo de Teste: Faithfulness e Answer Relevance (Issue #15)
+## 4. Processo Completo de Teste: Faithfulness e Answer Relevance (Issue #15)
 
 ### Como cada indicador funciona
 
@@ -98,7 +100,7 @@ Destaques da validação final (`avaliacao/resultados/pos-ajuste/relatorio.md`):
 - **Recuperação consistente do CDC**: `gt-023` evoluiu de `Recall = 0,000` para `1,000` (passando a recuperar o `Art. 6º` do CDC) e `gt-028` foi de `0,500` para `1,000` (`Answer Relevance` de `0,469` para `0,784`), eliminando completamente casos com recall zero.
 - **Limitação observada e documentada**: quatro casos com dois artigos citados extensos (`gt-009`, `gt-023`, `gt-024`, `gt-028`) apresentaram penalização residual no NLI (`0,000` ou `0,500`) porque trechos longos como `Art. 18` (2.558 caracteres) ou `Art. 51` (2.870 caracteres) ocupam quase integralmente a janela de `2.800` caracteres adotada para atender ao limite de `2.000` TPM do modelo juiz `openai/gpt-oss-safeguard-20b`.
 
-## Como executar
+## 5. Como Executar
 
 ```powershell
 python -m avaliacao validar
