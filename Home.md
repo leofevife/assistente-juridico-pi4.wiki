@@ -39,7 +39,7 @@ flowchart LR
 | **Answer Relevance (RAGAS)** | **`0,807`** (`32/32` casos válidos; meta `> 0,800`) | `avaliacao/resultados/pos-ajuste/relatorio.md` |
 | **Recall dos artigos de referência** | **`0,969`** (`30/32` casos com recall `1,000`) | `avaliacao/resultados/pos-ajuste/relatorio.md` |
 | **Citação dos artigos de referência** | **`0,938`** | `avaliacao/resultados/pos-ajuste/relatorio.md` |
-| **Testes automatizados** | `64` testes Python (`pytest`) + `32` testes Frontend (`Vitest`) | `backend/tests`, `avaliacao/tests`, `frontend/src` |
+| **Testes automatizados** | `70` testes Python (`pytest`) + `32` testes Frontend (`Vitest`) | `backend/tests`, `avaliacao/tests`, `frontend/src` |
 
 ---
 

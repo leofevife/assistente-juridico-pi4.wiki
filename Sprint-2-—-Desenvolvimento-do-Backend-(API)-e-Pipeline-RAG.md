@@ -12,7 +12,7 @@ A **Sprint 2** teve como objetivo central transformar os componentes de dados ge
 - Implementação dos endpoints de chat (`/api/v1/chat`), liveness (`/api/v1/health`) e readiness (`/api/v1/ready`).
 - Orquestração do pipeline RAG utilizando **LangChain** (LCEL) com devolução de fontes citadas.
 - Mecanismos de segurança: rate limiting por IP, CORS restrito, cabeçalhos HTTP defensivos e higienização de entradas.
-- Suíte inicial de testes automatizados com mocks e doubles em **pytest** (posteriormente ampliada no projeto para **64 testes** entre `backend/tests` e `avaliacao/tests`).
+- Suíte inicial de testes automatizados com mocks e doubles em **pytest** (posteriormente ampliada no projeto para **70 testes** entre `backend/tests` e `avaliacao/tests`).
 
 ---
 
@@ -26,7 +26,7 @@ A **Sprint 2** teve como objetivo central transformar os componentes de dados ge
 | **LangChain (LCEL)** | Orquestrador RAG | Permite construir cadeias declarativas, modulares e assíncronas (*LangChain Expression Language*), desacoplando a recuperação documental da chamada ao modelo de linguagem. |
 | **Groq API (`ChatGroq`)** | Provedor de Inferência LLM | Inferência em chips LPU (*Language Processing Units*) com baixíssima latência e suporte nativo a fallbacks entre modelos. |
 | **Qdrant Cloud** | Banco de Dados Vetorial | Banco especializado em busca por similaridade de cosseno (HNSW), com suporte a metadados estruturados (Título, Capítulo, Seção, Artigo). |
-| **BAAI/bge-m3** | Modelo de Embedding | Modelo multilíngue de alta capacidade (1024 dimensões) com elevada eficácia na recuperação semântica jurídica em português. |
+| **BAAI/bge-m3** | Modelo de Embedding | Modelo multilíngue de alta capacidade (1024 dimensões), compatível com endpoint HTTP (`HuggingFaceEndpointEmbeddings` / `hf-inference`) para baixo consumo de RAM em produção ou execução local (`HuggingFaceEmbeddings`). |
 | **Pydantic & Pydantic Settings** | Validação e Configuração | Validação em tempo de execução das entradas e respostas e mascaramento de credenciais sensíveis via `SecretStr`. |
 | **Pytest & HTTPX** | Testes Automatizados | Execução de testes rápidos e isolados de regressão, sem custos de API ou dependência de rede externa. |
 
@@ -56,7 +56,8 @@ Garante baixo acoplamento e alta coesão. A camada HTTP desconhece os detalhes i
 ### 3.2. Gerenciamento Centralizado de Configuração (`backend/core/config.py`)
 
 - Mapeia variáveis de ambiente (`backend/.env`) por meio do `pydantic-settings`.
-- Campos confidenciais (`QDRANT_API_KEY`, `GROQ_API_KEY`) utilizam o tipo `SecretStr`, evitando vazamento acidental em logs ou respostas HTTP.
+- Campos confidenciais (`QDRANT_API_KEY`, `GROQ_API_KEY`, `HF_API_TOKEN`) utilizam o tipo `SecretStr`, evitando vazamento acidental em logs ou respostas HTTP.
+- Suporte à seleção do provedor de embeddings (`EMBEDDING_PROVEDOR`: `auto`, `api` ou `local`) e aos aliases `HF_API_TOKEN`, `HUGGINGFACEHUB_API_TOKEN` e `HF_TOKEN`.
 - Suporte flexível para origens permitidas de CORS (lista JSON ou texto separado por vírgula).
 - Desativação automática da documentação interativa (`/docs` e `/redoc`) quando `AMBIENTE=producao`.
 
@@ -67,11 +68,12 @@ Centraliza parâmetros que variam entre desenvolvimento e produção, seguindo o
 
 ### 3.3. Ciclo de Vida da Aplicação e Otimização de Recursos (`backend/main.py`)
 
-- O carregamento do modelo de embedding `BAAI/bge-m3` e a inicialização do cliente Qdrant foram encapsulados no gerenciador de contexto `lifespan` do FastAPI.
-- O repositório vetorial e o serviço RAG são instanciados uma única vez na inicialização da aplicação e compartilhados no `app.state`.
+- A inicialização do cliente de embeddings e da conexão com o Qdrant foi encapsulada no gerenciador de contexto `lifespan` do FastAPI.
+- Em modo remoto (`EMBEDDING_PROVEDOR=api` ou `auto` com `HF_API_TOKEN`), apenas o cliente HTTP `HuggingFaceEndpointEmbeddings` (`hf-inference`) é criado no startup, sem carregar pesos do `BAAI/bge-m3` na memória RAM; no modo local, o carregamento em CPU ocorre uma única vez na inicialização.
+- O repositório vetorial e o serviço RAG são compartilhados no `app.state`.
 
 **Por que foi feito:**
-Modelos de embedding requerem leitura de pesos e alocação em memória RAM. Instanciá-los por requisição inviabilizaria a latência da API; o `lifespan` mantém a instância pronta em memória para atender todas as chamadas.
+Evita sobrecarga por requisição no modo local e viabiliza containers enxutos de produção com baixo consumo de memória RAM via endpoint HTTP.
 
 ---
 
@@ -130,13 +132,14 @@ Viabiliza tanto a exibição interativa das fontes citadas na interface web (Spr
 
 ### 3.7. Suíte de Testes Automatizados (`backend/tests/`)
 
-A suíte do backend (somada posteriormente aos testes de `avaliacao/tests/`, totalizando **64 testes** com `python -m pytest`) valida sem depender de rede externa:
+A suíte do backend (somada posteriormente aos testes de `avaliacao/tests/`, totalizando **70 testes** com `python -m pytest`) valida sem depender de rede externa:
 
 - Validação e higienização de esquemas Pydantic (`PerguntaRequest`, limites e rejeição de campos extras).
+- Seleção de provedor de embeddings (`auto`, `api`, `local`), aliases de `HF_API_TOKEN` e mascaramento de segredos.
 - Bloqueio e liberação por janela temporal do `rate_limit`.
 - Políticas de CORS e cabeçalhos HTTP de segurança.
 - Fluxo de chat, tratamento de erros (`422`, `429`, `500`, `503`) e prontidão.
-- Seleção híbrida de documentos (`RetrieverCDC`), montagem de prompt e resposta com fontes usando doubles de teste.
+- Seleção híbrida de documentos (`RetrieverCDC`), criação de embeddings locais/remotos, montagem de prompt e resposta com fontes usando doubles de teste.
 
 ---
 
@@ -178,7 +181,11 @@ sequenceDiagram
 ### 5.1. Instalação das Dependências
 
 ```powershell
+# Ambiente completo (desenvolvimento, embeddings locais, ingestão, testes e RAGAS)
 pip install -r requirements-dev.txt
+
+# Ou instalação enxuta apenas para execução da API em produção (com HF_API_TOKEN)
+pip install -r requirements.txt
 ```
 
 ### 5.2. Configuração do `.env`
@@ -192,6 +199,8 @@ QDRANT_API_KEY=sua-chave-qdrant
 QDRANT_COLECAO=cdc_vetores
 GROQ_API_KEY=sua-chave-groq
 GROQ_MODELO=openai/gpt-oss-120b
+EMBEDDING_PROVEDOR=auto
+HF_API_TOKEN=
 ```
 
 ### 5.3. Execução dos Testes Automatizados

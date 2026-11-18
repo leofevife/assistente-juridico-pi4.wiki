@@ -27,7 +27,9 @@ flowchart LR
 ### 2.1. Repositório Vetorial (`CDCVectorRepository`)
 
 - Conecta-se à coleção `cdc_vetores` no **Qdrant Cloud** utilizando `QdrantVectorStore.from_existing_collection`.
-- Utiliza `HuggingFaceEmbeddings` com o modelo **`BAAI/bge-m3`** em CPU e vetores normalizados (`normalize_embeddings=True`), mantendo compatibilidade exata com os vetores gravados na ingestão.
+- Suporta dois modos de geração de embeddings para o modelo **`BAAI/bge-m3`** (1024 dimensões), selecionados em `_criar_embeddings()` conforme `EMBEDDING_PROVEDOR` (`auto`, `api` ou `local`):
+  - **Endpoint HTTP da Hugging Face (`HuggingFaceEndpointEmbeddings`, `provider="hf-inference"`)**: usado quando `EMBEDDING_PROVEDOR=api` ou em `auto` com `HF_API_TOKEN` (ou `HUGGINGFACEHUB_API_TOKEN` / `HF_TOKEN`) configurado. Elimina o carregamento de pesos locais e de `sentence-transformers`/`torch` na memória RAM da API em produção e define `validate_collection_config=False` no startup para evitar chamada HTTP extra.
+  - **Execução local (`HuggingFaceEmbeddings`)**: carregado em CPU com vetores normalizados (`normalize_embeddings=True`) quando `EMBEDDING_PROVEDOR=local` ou em `auto` sem token configurado.
 - Expõe `verificar_conexao()` para o endpoint de prontidão (`/api/v1/ready`) e `obter_retriever(k=4)` para o pipeline RAG.
 
 ### 2.2. Retriever Híbrido (`RetrieverCDC`)
